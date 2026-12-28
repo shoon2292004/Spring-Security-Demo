@@ -1,0 +1,23 @@
+1. Login ဝင်လိုက်တယ် (/api/auth/login)
+   ├── Backend က Access Token (15 min) → JSON response နဲ့ ပြန်ပို့ → React memory ထဲသိမ်း
+   └── Backend က Refresh Token (7 days) → HttpOnly Cookie နဲ့ Browser ထဲသိမ်း
+
+2. User က API ခေါ်တယ် (ဥပမာ My Profile / Admin Dashboard)
+   └── api.ts က Authorization: Bearer <Access Token> အလိုအလျောက် ထည့်ပို့ပေးတယ်
+       (Timer က 14:49 → 14:48 ... လျှော့ကျနေတာ ဒီ JWT ရဲ့ exp အချိန်ပါ)
+
+3. Access Token သက်တမ်းကုန်သွားရင် (00:00 → Backend က 401 ပြန်)
+   ├── api.ts interceptor က 401 ကို ဖမ်းလိုက်တယ်
+   ├── /api/auth/refresh ကို ခေါ်လိုက်တယ် (Browser က HttpOnly Cookie အလိုအလျောက် ပို့ပေး)
+   ├── Backend က Refresh Token အဟောင်းကို ဖျက်ပြီး (Rotation!)
+   │   ├── Access Token အသစ် (15 min) ပြန်ထုတ်ပေး
+   │   └── Refresh Token အသစ် (7 days) Cookie အသစ်ပြန်ထည့်ပေး
+   └── ခုနက မအောင်မြင်တဲ့ API ကို Token အသစ်နဲ့ ပြန်ခေါ်ပေး (User ဘာမှ မသိလိုက်ဘဲ ဆက်သုံးလို့ရ)
+
+4. Browser Page ကို F5 (Reload) လုပ်လိုက်ရင်
+   ├── RAM ထဲက Access Token ပျောက်သွားပေမဲ့ HttpOnly Cookie က ကျန်နေသေးတယ်
+   └── AuthContext.tsx က အလိုအလျောက် /api/auth/refresh ခေါ်ပြီး Session ပြန်ဆယ်ပေးတယ်
+
+5. Sign out နှိပ်လိုက်ရင် (/api/auth/logout)
+   ├── Refresh Token ကို Backend ထဲက ဖျက် + Cookie သက်တမ်း 0 လုပ်
+   └── Access Token ကို revokedTokens ထဲ ထည့်ပိတ်လိုက်တယ်

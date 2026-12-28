@@ -1,0 +1,60 @@
+
+လုံခြုံရေးနဲ့ UX အတွက် အရေးကြီးဆုံးကတော့ AuthContext နဲ့ api.ts (Axios Interceptor) ပါ။ Access Token ကို localStorage ထဲမှာ လုံးဝ မသိမ်းဘဲ React Memory ထဲမှာပဲ သိမ်းထားပါတယ်
+
+
+Access token သက်တမ်းကုန်လို့ 401 တက်တဲ့အခါ API call ၁၀ ခု တစ်ပြိုင်နက် ထွက်လာရင် /api/auth/refresh ကို ၁ ကြိမ်တည်းပဲ ခေါ်ပြီး ကျန်တဲ့ request တွေကို queue ထဲမှာ ခဏစောင့်ခိုင်း၊ token အသစ်ရတာနဲ့ အကုန်ပြန် retry လုပ်တဲ့ pattern ပါ။
+
+ဘာကြောင့်လဲ: Refresh token rotation လုပ်နေချိန်မှာ parallel request တွေက /refresh ကို အပြိုင်ခေါ်ပြီး race condition / accidental logout ဖြစ်မသွားအောင် ကာကွယ်ဖို့ပါ။
+
+။ Access Token ကို localStorage ထဲမှာ သိမ်းလိုက်ရင် Page Refresh လုပ်တိုင်း /refresh ခေါ်စရာ မလိုတော့ဘူးမလား? ဘာလို့ Memory ထဲမှာပဲ သိမ်းတာလဲ? react in memory...
+
+• အဖြေ: "localStorage ထဲမှာ သိမ်းရင် JavaScript က ဖတ်လို့ရတဲ့အတွက် Website ထဲကို XSS (Cross-Site Scripting) ဝင်လာတာနဲ့ Hacker က Token ကို အလွယ်တကူ ခိုးယူသွားနိုင်ပါတယ်။ React Memory ထဲမှာပဲ သိမ်းပြီး Refresh Token ကိုတော့ JavaScript ဖတ်လို့မရတဲ့ HttpOnly Cookie ထဲ ထည့်ထားခြင်းအားဖြင့် XSS Token Theft ကို ရာနှုန်းပြည့် ကာကွယ်နိုင်ပါတယ်။"
+
+
+
+
+
+
+
+
+
+SecurityConfig ထဲမှာ .csrf().disable() လုပ်ထားရင် Cookie သုံးတဲ့ /api/auth/refresh အတွက် CSRF အန္တရာယ် မရှိဘူးလား?
+
+• အဖြေ: "ကျွန်တော်တို့ စနစ်မှာ အဓိက API တွေအားလုံး (/user, /admin, /superadmin) က Cookie မသုံးဘဲ Authorization: Bearer <JWT> Header ကိုပဲ သုံးထားလို့ CSRF Attack လုပ်လို့ မရပါဘူး။ Cookie ပါတဲ့ /api/auth/refresh နဲ့ /logout ကိုတော့ SameSite=Lax နဲ့ path="/api/auth" ကန့်သတ်ထားတဲ့အတွက် ပြင်ပ Website တစ်ခုကနေ ခိုးခေါ်လို့ မရအောင် ကာကွယ်ပြီးသား ဖြစ်ပါတယ်။
+
+
+BCrypt က Brute-force တိုက်ခိုက်မှုကို ကာကွယ်ဖို့ တမင် နှေးကွေးအောင် ဒီဇိုင်းထုတ်ထားတာပါ။ API တိုင်းမှာ သုံးရင် Server နှေးသွားပါမယ်။ Refresh Token ကတော့ ကျပန်းထုတ်ထားတဲ့ UUID စာသားအရှည်ကြီးဖြစ်လို့ ခန့်မှန်းလို့ မရတဲ့အတွက် အလွန်မြန်ဆန်တဲ့ SHA-256 ကို သုံးထားတာပါ။
+SHA-256 hash (for refresh token)
+ဘာလဲ: Refresh token အစစ် (raw value) ကို database ထဲမှာ တိုက်ရိုက်မသိမ်းဘဲ one-way cryptographic hash (SHA-256) ပြောင်းပြီး user_sessions ထဲမှာ သိမ်းထားတာပါ။
+
+ဘာကြောင့်လဲ: Database leak ဖြစ်သွားရင်တောင် DB ထဲက hash ကို ကြည့်ပြီး refresh token အစစ်ကို ပြန်သုံးလို့ မရအောင် ကာကွယ်ဖို့ပါ။ (Password အတွက် BCrypt သုံးသလို refresh token အတွက် SHA-256 သုံးထားတာပါ။)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Hybrid model (Stateless JWT + DB session)ဘာလဲ: 
+
+Pure stateless JWT ရဲ့ အားနည်းချက် (instant revoke လုပ်ရခက်တာ) နဲ့ 
+pure stateful session ရဲ့ အားနည်းချက် (request တိုင်း DB lookup) ကို ပေါင်းစပ်ထားတဲ့ model ပါ —
+ 5-minute JWT (memory) + 7-day refresh session (HttpOnly cookie + MySQL user_sessions + sid revocation check)။
+
+"Short-lived JWT က speed နဲ့ stateless API အတွက်ဖြစ်ပြီး
+ MySQL user_sessions က SHA-256 hash နဲ့ sid ကို သိမ်းထားလို့ Force Logout နဲ့ rotation ကို ချက်ချင်း ထိန်းချုပ်နိုင်တာပါ။" 
+
+
+
+
+
+User တစ်ယောက်တည်းက Browser တစ်ခုတည်းကနေ ထပ်ခါတလဲလဲ Login ဝင်ရင် user_sessions Table ထဲမှာ Row တွေ အများကြီး ဖောင်းပွမနေဘူးလား?
+
+• အဖြေ: "မဖောင်းပွပါဘူးခင်ဗျာ။ ကျွန်တော်တို့ AuthServiceImpl မှာ Option B (Same-Device Session Replacement) သုံးထားပါတယ်။ တူညီတဲ့ Email၊ Browser (deviceLabel) နဲ့ IP Address ကနေ ထပ် Login ဝင်လာရင် အရင် Session အဟောင်းကို အလိုအလျောက် revoked = true လုပ်ပစ်ပြီး Session အသစ် တစ်ကြောင်းတည်းကိုပဲ Active အဖြစ် ထားပေးပါတယ်။

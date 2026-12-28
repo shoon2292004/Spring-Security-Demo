@@ -1,0 +1,97 @@
+what is DB Hit?
+
+Trade-off — "JWT stateless performance vs instant revocation
+Access Token သက်တမ်းကို တိုတိုထားခြင်း (ဥပမာ 5 min) — အများဆုံး ၅ မိနစ်ပဲ ဆက်သုံးလို့ရတော့မယ်။
+JWT ထဲမှာ sessionId ထည့်ပြီး စစ်ခြင်း — JwtAuthFilter မှာ token မှန်မမှန် စစ်တဲ့အပြင် DB ထဲက အဲ့ဒီ sessionId ဟာ revoked == true ဖြစ်နေပြီလား ဆိုတာပါ ထပ်စစ်လိုက်ရင် Force Logout နှိပ်လိုက်တဲ့ စက္ကန့်ပိုင်းအတွင်းမှာပဲ Hacker ကို ချက်ချင်း ပိတ်ချနိုင်ပါတယ်။
+1. Hacker က user account ထဲ ဝင်နေတယ်။ သူ့လက်ထဲမှာ:
+   ├── Refresh Token (Member Card)
+   └── Access Token (15 မိနစ်စာ ဝင်ခွင့်လက်မှတ် — "10:00 → 10:15 ထိ ဝင်ခွင့်ရှိ" လို့ တံဆိပ်ထုပြီးသား)
+
+2. SUPERADMIN က 10:02 မှာ "Force Logout" နှိပ်လိုက်တယ်
+   └── Backend က DB ထဲက Refresh Token (Member Card) ကို "revoked = true" လုပ်ပြီး ဖျက်လိုက်တယ်!
+
+3. ဒါပေမဲ့ JWT Access Token က "stateless" ဖြစ်နေလို့:
+   ├── Request တိုင်းမှာ Backend က DB ကို မမေးဘဲ JWT တံဆိပ် (signature + exp 10:15) ပဲ စစ်တာပါ
+   └── အဲ့ဒါကြောင့် 10:02 ကနေ 10:15 ထိ (ကျန်တဲ့ 13 မိနစ်) အတွင်းက Hacker က Access Token အဟောင်းနဲ့ API ဆက်ခေါ်နေလို့ ရသေးတယ်!
+
+4. 10:15 ပြည့်သွားတာနဲ့:
+   ├── Access Token သက်တမ်းကုန် → Hacker က အသစ်လဲဖို့ Refresh Token သွားတောင်းတယ်
+   └── DB ထဲမှာ revoked = true ဖြစ်နေလို့ အဲ့ဒီတော့မှ လုံးဝ အပြင်ကန်ထုတ်ခံရတာပါ!
+
+
+
+
+
+
+
+
+
+
+
+
+application.properties? jwtsecret? where should i place? not to public in GitHub
+
+မင်းရေးထားတဲ့ application.properties code က syntax အရ မှန်ပြီး Spring Boot မှာ အလုပ်လုပ်ပါတယ် — ဒါပေမယ့် : နောက်မှာ hardcoded fallback secret ထည့်ထားလို့ GitHub public repo ထဲ push လုပ်လိုက်ရင် အဲ့ဒီ secret key က public ဖြစ်သွားမယ် (demo/local practice အတွက်တော့ ရပေမယ့် real/public repo အတွက်ဆိုရင် မသင့်တော်ပါဘူး)။1. မင်း Code ကို ဘယ်လို ခွဲဖတ်မလဲ${JWT_SECRET:...} ဆိုတာ OS environment variable JWT_SECRET ရှိရင် အဲ့ဒါကို ယူပြီး၊ မရှိရင် : နောက်က string ကို fallback သုံးတာပါ။${JWT_EXPIRATION_MS:900000} က 15 min (ms) ဖြစ်ပြီး sensitive မဟုတ်လို့ fallback ထားလည်း ရပါတယ်။2. Step-by-Step: Env Variable / Ignored Local Config နဲ့ ထိန်းသိမ်းနည်း1.Keep Only Env Placeholder in application.properties:Remove secret fallback from tracked properties.src/main/resources/application.properties ထဲက hardcoded secret fallback ကို ဖယ်ပြီး အောက်ပါအတိုင်း ထားပါ —Propertiesspring.application.name=RoleBasePortal
+
+jwt.secret=${JWT_SECRET}
+jwt.expiration-ms=${JWT_EXPIRATION_MS:900000}
+Verification: application.properties ထဲမှာ actual secret string မကျန်တော့ဘဲ git diff မှာ plain-text key မပါရပါ။2.Add Local Properties to .gitignore:Git ignore local secret file.Repo root က .gitignore ထဲမှာ application-local.properties (သို့ *.secret.properties) ကို ထည့်ပါ —gitignoresrc/main/resources/application-local.properties
+Verification: git status မှာ application-local.properties က untracked/staged list ထဲ မပေါ်ရပါ (အရင် commit လုပ်ဖူးရင် git rm --cached src/main/resources/application-local.properties နဲ့ untrack လုပ်ပါ)။3.Set JWT_SECRET in PowerShell or Eclipse:Set secret outside tracked files.Windows PowerShell (current session): $env:JWT_SECRET="your-32-byte-or-longer-random-secret"Eclipse Run Configuration: Run As → Run Configurations... → Environment tab → Add... → Name: JWT_SECRET, Value: ကိုယ့် secret key။Verification: App start လုပ်တဲ့အခါ Could not resolve placeholder 'JWT_SECRET' error မတက်ဘဲ boot ဖြစ်လာရပါမယ်။4.Use application-local.properties Only Locally:Optional profile file.Local မှာ profile နဲ့ run ချင်ရင် application-local.properties ထဲမှာ jwt.secret=... ထည့်ပြီး --spring.profiles.active=local နဲ့ run ပါ (ဒီဖိုင်ကို GitHub ထဲ မတင်ပါ)။Verification: git log / GitHub web UI မှာ secret value လုံးဝ မမြင်ရပါ။3. JwtUtil နဲ့ ကိုက်ညီအောင် သတိပြုရမယ့် ချက်အရင် JwtUtil မှာ @Value("${jwt.secret}") ကို fallback မပါဘဲ သုံးထားတယ်ဆိုရင် jwt.secret=${JWT_SECRET} နဲ့ အတိအကျ ကိုက်ညီပါတယ်။ JWT_SECRET မသတ်မှတ်ဘဲ run ရင် startup မှာ fail ဖြစ်မှာမို့ local dev မှာ Run Configuration (သို့ PowerShell env) ထည့်ထားဖို့ မမေ့ပါနဲ့။
+
+
+
+
+
+
+
+
+
+
+
+CSRF with cookie: Cookie-based refresh/logout ကို SameSite=Lax + /api/auth path နဲ့ ကန့်သတ်ထားလို့ demo အတွက် လုံလောက်ပါတယ်؛ cross-site production ဖြစ်လာရင် SameSite=None + Secure=true ကို သေချာပြောင်းပါ။
+
+
+
+
+
+
+
+
+
+
+
+
+. Error ရှိရင် ပထမဆုံး Error field ဆီ auto scroll + focus ပြန်တက်သွားတာ ကောင်းလား?
+
+အရမ်းကောင်းပါတယ် — တကယ့် website ကြီးတွေ (Google, Stripe, Shopify) သုံးတဲ့ UX best practice ပါ။
+
+Register page လို form ရှည်တဲ့နေရာမှာ user က အောက်ဆုံးက Create account နှိပ်လိုက်တဲ့အခါ အပေါ်က Email ဒါမှမဟုတ် Password မှာ error ရှိနေရင် ကိုယ်တိုင်ပြန် scroll ဆွဲရှာစရာ မလိုတော့ပါဘူး။
+React မှာ useRef နဲ့ inputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }) + inputRef.current?.focus() လုပ်လိုက်ရုံပါပဲ။ (အပေါ်က error field ကို scroll တက်သွားပြီး cursor ပါ ချက်ချင်း ချပေးပါတယ်။)
+
+
+
+
+
+
+
+
+
+
+
+
+Web Audio API (အလွယ်ဆုံး, file မလို, library မလို):
+Browser built-in API ဖြစ်လို့ .mp3 file တောင် ထည့်စရာမလိုဘဲ တိုတိုနဲ့ ညင်သာတဲ့ "click / tick" အသံလေး ဖန်တီးလို့ရပါတယ်။
+HTML5 Audio object:
+ကိုယ်ကြိုက်တဲ့ .mp3 / .wav click sound လေးကို public/sounds/click.mp3 မှာ ထည့်ပြီး:
+ts
+new Audio("/sounds/click.mp3").play();
+
+use-sound package (React):
+  
+npm install use-sound နဲ့ သွင်းပြီး hook အနေနဲ့ သုံးလို့ရပါတယ်။ (Howler.js အပေါ် တည်ဆောက်ထားတာပါ။)
+
+
+
+
+
+

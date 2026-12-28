@@ -1,0 +1,2 @@
+3. နောက်မှ Redis ပြောင်းချင်ရင် ဘာပဲ ပြောင်းရမလဲ
+refreshSessions (ConcurrentHashMap) နေရာမှာ StringRedisTemplate (key: refresh:{token}, value: username, TTL: 7 days) နဲ့ revoked:jti:{jti} (TTL: remaining access token TTL) ကိုပဲ လဲလိုက်ရုံပါ — AuthController နဲ့ React api.ts ကို ထပ်ပြင်စရာ မလိုပါဘူး။
